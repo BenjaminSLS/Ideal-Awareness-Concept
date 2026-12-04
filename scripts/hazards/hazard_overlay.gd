@@ -1,15 +1,19 @@
 class_name HazardOverlay
 extends MeshInstance3D
-## Highlight where ANY two vehicles' immediate/far zones (or bodies) overlap.
-## Yellow = far/far, orange = immediate/far or zone/body, red = immediate/immediate or immediate/body.
-## Overlaps are always detected and counted; HazardSettings only decides which colours are drawn.
-## The cone zone and ground circle are NOT part of this: they never highlight or count.
+## Highlights where ANY two vehicles' zones (immediate / far / cone) or bodies overlap.
+## Colour = average of the two zone colours, inverted (see HazardSettings.overlap_color).
+## Overlaps are always detected; HazardSettings only decides which are drawn (by outermost zone row).
+## Violations: cone overlaps never count. Immediate/immediate and immediate/body = 3,
+## immediate/far and far/body = 2, far/far = 1.
 ## update() returns the NPCs that count as player violations (player and NPC both moving).
 
-const LEVEL_COL := {1: Color(1.0, 0.95, 0.1), 2: Color(1.0, 0.5, 0.0), 3: Color(1.0, 0.05, 0.05)}
 const MOVING_SPEED := 0.5   # m/s: slower than this = "still" (never a violation)
 const MIN_LEVEL := 1        # lowest overlap severity that counts (2 = ignore far/far)
-const Y := 0.16
+const Y := 0.17
+const BODY := HazardSettings.BODY
+
+var _open := false
+var _show: Array[bool] = [true, true, true]
 
 func _ready() -> void:
 	top_level = true
@@ -18,44 +22,65 @@ func _ready() -> void:
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	extra_cull_margin = 16384.0
 
+## Rows: 0 cone, 1 far, 2 immediate, 3 body.
+static func _level(ra: int, rb: int) -> int:
+	if ra == 0 or rb == 0:
+		return 0
+	if ra == BODY or rb == BODY:
+		return 3 if (ra if rb == BODY else rb) == 2 else 2
+	return ra + rb - 1
+
+func _pair(im: ImmediateMesh, az: HazardZones, ra: int, bz: HazardZones, rb: int) -> int:
+	if not az.bounds[ra].intersects(bz.bounds[rb]):
+		return -1
+	var lvl := _level(ra, rb)
+	var row := HazardSettings.overlap_row(ra, rb)
+	var col := HazardSettings.overlap_color(ra, rb)
+	var found := -1
+	for poly: PackedVector2Array in Geometry2D.intersect_polygons(az.polys[ra], bz.polys[rb]):
+		var tri := Geometry2D.triangulate_polygon(poly)
+		if tri.is_empty():
+			continue
+		found = lvl                    # counted even when the colour is hidden
+		if not _show[row]:
+			continue
+		if not _open:
+			im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+			_open = true
+		HazardZones.add_poly(im, poly, tri, Y + 0.002 * (ra + rb), col)
+	return found
+
 func update(player: Vehicle, vehicles: Array) -> Array:
 	var im := mesh as ImmediateMesh
 	im.clear_surfaces()
+	_open = false
+	for r in 3:
+		_show[r] = HazardSettings.overlap_shown(r)
 	var hits: Array = []
-	var open := false
-	var show := [false, HazardSettings.overlap_shown(1), HazardSettings.overlap_shown(2), HazardSettings.overlap_shown(3)]
 	var count := vehicles.size()
 	for i in count:
 		var a: Vehicle = vehicles[i]
+		var az := a.hazard
 		for j in range(i + 1, count):
 			var b: Vehicle = vehicles[j]
+			var bz := b.hazard
 			var dp := b.global_position - a.global_position
-			var r := a.hazard.reach + b.hazard.reach
+			var r := az.reach + bz.reach
 			if dp.x * dp.x + dp.z * dp.z > r * r:
 				continue
-			var az := a.hazard
-			var bz := b.hazard
-			var worst := 0
-			for p in [
-					[az.imm_poly, bz.imm_poly, 3], [az.imm_poly, bz.far_poly, 2],
-					[az.far_poly, bz.imm_poly, 2], [az.far_poly, bz.far_poly, 1],
-					[az.imm_poly, bz.body_poly, 3], [az.far_poly, bz.body_poly, 2],
-					[bz.imm_poly, az.body_poly, 3], [bz.far_poly, az.body_poly, 2]]:
-				var lvl: int = p[2]
-				for poly: PackedVector2Array in Geometry2D.intersect_polygons(p[0], p[1]):
-					var tri := Geometry2D.triangulate_polygon(poly)
-					if tri.is_empty():
-						continue
-					worst = maxi(worst, lvl)          # counted even when the colour is hidden
-					if not show[lvl]:
-						continue
-					if not open:
-						im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-						open = true
-					HazardZones.add_poly(im, poly, tri, Y + 0.01 * lvl, LEVEL_COL[lvl])
+			var worst := -1
+			for ra in 3:                       # A's zones vs B's zones and body
+				if az.polys[ra].size() < 3:
+					continue
+				for rb in 4:
+					if bz.polys[rb].size() >= 3:
+						worst = maxi(worst, _pair(im, az, ra, bz, rb))
+			for rb in 3:                       # B's zones vs A's body
+				if bz.polys[rb].size() >= 3:
+					worst = maxi(worst, _pair(im, az, BODY, bz, rb))
 			if worst >= MIN_LEVEL and (a == player or b == player) \
 					and absf(a.speed) > MOVING_SPEED and absf(b.speed) > MOVING_SPEED:
 				hits.append(b if a == player else a)
-	if open:
+	if _open:
 		im.surface_end()
 	return hits

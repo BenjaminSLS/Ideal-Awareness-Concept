@@ -116,17 +116,13 @@ func _build() -> void:
 	for r in 3:
 		_label(grid, ROW_NAMES[r], 16)
 		for w in 3:
-			if w == HazardSettings.Who.OVERLAP and r == HazardSettings.Row.CONE:
-				var na := _label(grid, "n/a", 14)   # the cone never creates overlaps
-				na.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-				continue
 			var c := CheckBox.new()
 			c.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 			c.tooltip_text = "Hide %s - %s" % [WHO_NAMES[w], ROW_NAMES[r]]
 			c.toggled.connect(func(on: bool) -> void: HazardSettings.set_hidden(w, r, on))
 			grid.add_child(c)
 			_checks[w * 3 + r] = c
-	var note := _label(box, "Cone: where a car could be, within the same time as its other zones, if it turns left or right (never a violation). Overlap rows: Non-Immediate = yellow/orange, Immediate = red. Overlap changes apply once you resume.", 14)
+	var note := _label(box, "Colours: Immediate = red, Non-Immediate = yellow, Cone = violet. Where two zones overlap, the colour is both averaged and inverted. Overlaps are filed under the outermost zone involved (Cone, then Non-Immediate, then Immediate). Cone overlaps never count as violations. Overlap changes apply once you resume.", 14)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.custom_minimum_size.x = 520
 	box.add_child(HSeparator.new())
