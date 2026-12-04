@@ -9,10 +9,6 @@
 
 *A simple work-in-progress concept for an educational driving game, built with [Godot](https://godotengine.org/) and largely coded using generative AI models.*
 
-## Gameplay Example
-
-![Gameplay Screenshot 1](./images/image_01.png)
-
 </div>
 
 ## About This Project (An AI Experiment)
