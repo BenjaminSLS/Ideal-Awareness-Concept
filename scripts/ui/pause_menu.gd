@@ -15,7 +15,7 @@ var _viol: Label
 var _resume: Button
 var _restart: Button
 var _extras: VBoxContainer          # controls + asset status (hidden on the game-over screen)
-var _checks: Array = []             # 9 entries, index who * 3 + row (null = n/a cell)
+var _checks: Array = []             # 9 entries, index who * 3 + row
 var _status: Label
 var _over := false
 

@@ -8,7 +8,7 @@ extends Camera3D
 const DIST_STOP := 9.5
 const DIST_FAST := 7.0
 const ELEV_STOP := 0.85      # rad above horizontal (camera looks steeply down)
-const ELEV_FAST := 0.50
+const ELEV_FAST := 0.55
 const AHEAD_STOP := 3.0      # m: look-at point ahead of the car (in the direction of travel)
 const AHEAD_FAST := 11.0
 const FOV_STOP := 72.0

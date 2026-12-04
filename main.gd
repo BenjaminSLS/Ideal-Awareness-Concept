@@ -15,6 +15,7 @@ var _menu: PauseMenu
 var _over := false
 
 func _ready() -> void:
+	_fit_window()
 	var rng := RandomNumberGenerator.new()
 	if SEED == 0:
 		rng.randomize()
@@ -56,6 +57,21 @@ func _ready() -> void:
 		_menu.close()
 	else:
 		_menu.open(true)
+
+## Keep the game inside its window: scale the UI to the window and keep the window on screen.
+func _fit_window() -> void:
+	var w := get_window()
+	w.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	w.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+	w.content_scale_size = Vector2i(1152, 648)
+	w.min_size = Vector2i(640, 480)
+	if w.mode != Window.MODE_WINDOWED:
+		return
+	var area := DisplayServer.screen_get_usable_rect(w.current_screen)
+	var s := Vector2i(mini(w.size.x, area.size.x), mini(w.size.y, area.size.y))
+	if s != w.size:
+		w.size = s
+	w.position = area.position + (area.size - w.size) / 2
 
 func _process(_dt: float) -> void:
 	var p := _spawner.player
